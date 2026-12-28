@@ -1,0 +1,24 @@
+name: frame-market-test
+
+services:
+  db-test:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: frame_market_test
+      POSTGRES_PASSWORD: frame_market_test_local
+      POSTGRES_DB: frame_market_test
+    ports:
+      - "127.0.0.1:25432:5432"
+    volumes:
+      - postgres_test_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U frame_market_test -d frame_market_test
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  postgres_test_data:

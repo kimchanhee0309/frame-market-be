@@ -4,6 +4,8 @@ import cors from "cors";
 import { env } from "./config/env.js";
 import { prisma } from "./lib/prisma.js";
 
+import frameRouter from "./routes/frame.routes.js";
+
 const app = express();
 
 app.use(
@@ -37,5 +39,7 @@ app.get("/health/db", async (_req, res) => {
     });
   }
 });
+
+app.use("/api/frames", frameRouter);
 
 export default app;
