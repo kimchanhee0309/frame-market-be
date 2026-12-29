@@ -17,7 +17,11 @@
     "typecheck:test": "prisma generate && tsc -p tsconfig.test.json",
     "db:test:up": "docker compose -f compose.test.yaml up -d --wait",
     "db:test:migrate": "prisma migrate deploy --config prisma.test.config.ts",
-    "db:test:stop": "docker compose -f compose.test.yaml stop"
+    "db:test:stop": "docker compose -f compose.test.yaml stop",
+    "perf:db:up": "docker compose -f compose.perf.yaml up -d --wait",
+    "perf:db:migrate": "prisma migrate deploy --config prisma.perf.config.ts",
+    "perf:seed": "node dist/performance/seed.js",
+    "perf:start": "node dist/performance/start-server.js"
   },
   "keywords": [],
   "author": "",

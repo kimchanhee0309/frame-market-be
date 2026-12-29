@@ -6,6 +6,8 @@ coverage/
 .env.*
 !.env.example
 !.env.test.example
+!.env.perf.example
+/perf/results/
 
 *.log
 *.tsbuildinfo
