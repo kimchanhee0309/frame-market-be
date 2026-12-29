@@ -35,3 +35,22 @@ if (!isPerformanceDatabase) {
     "성능 측정은 로컬 35432 포트의 frame_market_perf DB만 허용합니다.",
   );
 }
+
+if (
+  !["true", "false"].includes(values.CACHE_ENABLED ?? "") ||
+  values.CACHE_KEY_PREFIX !== "frame-market:perf:v1" ||
+  !values.REDIS_URL
+) {
+  throw new Error("성능 측정용 캐시 설정을 확인해주세요.");
+}
+
+const redisConnection = new URL(values.REDIS_URL);
+
+if (
+  redisConnection.protocol !== "redis:" ||
+  !["127.0.0.1", "localhost"].includes(redisConnection.hostname) ||
+  redisConnection.port !== "36379" ||
+  !["", "/0"].includes(redisConnection.pathname)
+) {
+  throw new Error("성능 측정은 로컬 36379 포트의 Redis만 허용합니다.");
+}

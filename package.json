@@ -21,7 +21,9 @@
     "perf:db:up": "docker compose -f compose.perf.yaml up -d --wait",
     "perf:db:migrate": "prisma migrate deploy --config prisma.perf.config.ts",
     "perf:seed": "node dist/performance/seed.js",
-    "perf:start": "node dist/performance/start-server.js"
+    "perf:start": "node dist/performance/start-server.js",
+    "test:cache": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config jest.cache.config.mjs --runInBand",
+    "test:all": "npm run test && npm run test:cache"
   },
   "keywords": [],
   "author": "",
@@ -34,6 +36,7 @@
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "pg": "8.23.1",
+    "redis": "6.4.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

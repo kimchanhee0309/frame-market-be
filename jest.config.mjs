@@ -6,6 +6,7 @@ const config = {
 
   testMatch: ["<rootDir>/tests/**/*.test.ts"],
 
+  testPathIgnorePatterns: ["/node_modules/", "<rootDir>/tests/cache/"],
   extensionsToTreatAsEsm: [".ts"],
 
   injectGlobals: false,
