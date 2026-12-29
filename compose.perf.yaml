@@ -1,0 +1,24 @@
+name: frame-market-perf
+
+services:
+  db-perf:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: frame_market_perf
+      POSTGRES_PASSWORD: frame_market_perf_local
+      POSTGRES_DB: frame_market_perf
+    ports:
+      - "127.0.0.1:35432:5432"
+    volumes:
+      - postgres_perf_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U frame_market_perf -d frame_market_perf
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  postgres_perf_data:
