@@ -21,11 +21,12 @@ enum FrameLayout {
 }
 
 model User {
-  id          String   @id @default(uuid())
-  email       String   @unique
-  displayName String
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id           String   @id @default(uuid())
+  email        String   @unique
+  displayName  String
+  passwordHash String?  @db.Text
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   frames Frame[]
 
@@ -50,4 +51,13 @@ model Frame {
 
   @@index([status, createdAt, id])
   @@map("frames")
+}
+
+model Session {
+  sid    String   @id @db.VarChar(255)
+  sess   Json     @db.Json
+  expire DateTime @db.Timestamp(6)
+
+  @@index([expire], map: "sessions_expire_idx")
+  @@map("sessions")
 }
