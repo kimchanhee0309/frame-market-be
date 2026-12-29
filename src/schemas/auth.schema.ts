@@ -51,3 +51,14 @@ export const signupBodySchema = z.strictObject({
 });
 
 export type SignupInput = z.infer<typeof signupBodySchema>;
+
+export const loginBodySchema = z.strictObject({
+  email: emailSchema,
+
+  password: passwordInputSchema.refine(
+    (value) => hasLengthBetween(value, 1, 128),
+    "비밀번호를 입력해주세요.",
+  ),
+});
+
+export type LoginInput = z.infer<typeof loginBodySchema>;

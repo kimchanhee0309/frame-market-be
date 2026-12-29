@@ -1,7 +1,13 @@
 import type { Request, Response } from "express";
 
-import { signupBodySchema } from "../schemas/auth.schema.js";
-import { signupUser } from "../services/auth.service.js";
+import { startUserSession } from "../lib/session.js";
+
+import { loginBodySchema, signupBodySchema } from "../schemas/auth.schema.js";
+import {
+  authenticateUser,
+  findAuthUser,
+  signupUser,
+} from "../services/auth.service.js";
 
 export async function signup(req: Request, res: Response): Promise<void> {
   const parsed = signupBodySchema.safeParse(req.body);
@@ -46,4 +52,59 @@ export async function signup(req: Request, res: Response): Promise<void> {
       },
     });
   }
+}
+
+export async function login(req: Request, res: Response): Promise<void> {
+  const parsed = loginBodySchema.safeParse(req.body);
+
+  if (!parsed.success) {
+    res.status(400).json({
+      error: {
+        code: "INVALID_LOGIN_INPUT",
+        message: "로그인 입력 정보를 확인해주세요.",
+      },
+    });
+
+    return;
+  }
+
+  const user = await authenticateUser(parsed.data);
+
+  if (!user) {
+    res.status(401).json({
+      error: {
+        code: "INVALID_CREDENTIALS",
+        message: "이메일 또는 비밀번호가 올바르지 않습니다.",
+      },
+    });
+
+    return;
+  }
+
+  await startUserSession(req, user.id);
+
+  res.status(200).json({
+    user,
+  });
+}
+
+export async function getMe(req: Request, res: Response): Promise<void> {
+  const userId = req.session.userId;
+
+  const user = userId ? await findAuthUser(userId) : null;
+
+  if (!user) {
+    res.status(401).json({
+      error: {
+        code: "UNAUTHENTICATED",
+        message: "로그인이 필요합니다.",
+      },
+    });
+
+    return;
+  }
+
+  res.status(200).json({
+    user,
+  });
 }

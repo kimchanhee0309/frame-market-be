@@ -1,9 +1,9 @@
 import { Prisma } from "../generated/prisma/client.js";
 
-import { hashPassword } from "../lib/password.js";
+import { hashPassword, verifyPassword } from "../lib/password.js";
 import { prisma } from "../lib/prisma.js";
 
-import type { SignupInput } from "../schemas/auth.schema.js";
+import type { LoginInput, SignupInput } from "../schemas/auth.schema.js";
 
 const authUserSelect = {
   id: true,
@@ -55,4 +55,37 @@ export async function signupUser(input: SignupInput) {
 
     throw error;
   }
+}
+
+export async function authenticateUser(input: LoginInput) {
+  const user = await prisma.user.findUnique({
+    where: {
+      email: input.email,
+    },
+    select: {
+      ...authUserSelect,
+      passwordHash: true,
+    },
+  });
+
+  if (!user?.passwordHash) {
+    await hashPassword(input.password);
+
+    return null;
+  }
+
+  const { passwordHash, ...profile } = user;
+
+  const valid = await verifyPassword(passwordHash, input.password);
+
+  return valid ? profile : null;
+}
+
+export function findAuthUser(userId: string) {
+  return prisma.user.findUnique({
+    where: {
+      id: userId,
+    },
+    select: authUserSelect,
+  });
 }

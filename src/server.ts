@@ -1,7 +1,11 @@
 import app from "./app.js";
+
 import { env } from "./config/env.js";
 import { prisma } from "./lib/prisma.js";
+
 import { closeRedisConnection, startRedisConnection } from "./lib/redis.js";
+
+import { closeSessionStore } from "./lib/session.js";
 
 startRedisConnection();
 
@@ -19,8 +23,9 @@ function shutdown() {
   server.close(() => {
     closeRedisConnection();
 
-    void prisma.$disconnect().catch((error) => {
-      console.error("DB 연결 종료 실패:", error);
+    void Promise.all([closeSessionStore(), prisma.$disconnect()]).catch(() => {
+      console.error("DB 및 세션 저장소 연결 종료 실패");
+
       process.exitCode = 1;
     });
   });
