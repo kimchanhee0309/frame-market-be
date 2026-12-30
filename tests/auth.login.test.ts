@@ -1,3 +1,6 @@
+import "./auth-redis.setup.js";
+import { authRedis, closeAuthRedis } from "../src/lib/auth-redis.js";
+
 import { randomUUID } from "node:crypto";
 
 import { afterAll, afterEach, beforeAll, expect, test } from "@jest/globals";
@@ -316,5 +319,60 @@ test("삭제된 사용자의 기존 세션을 거부하고 정리한다", async 
         id,
       },
     });
+  }
+});
+
+test("공백과 대소문자가 달라도 같은 이메일의 여섯 번째 로그인을 제한한다", async () => {
+  await login().expect(200);
+
+  for (let i = 0; i < 4; i++) {
+    await login({
+      email,
+      password: "wrong-password",
+    }).expect(401);
+  }
+
+  const blocked = await login({
+    email: `  ${email.toUpperCase()}  `,
+    password,
+  }).expect(429);
+
+  expect(blocked.headers["set-cookie"]).toBeUndefined();
+
+  await login({
+    email: seedEmail,
+    password,
+  }).expect(401);
+});
+
+test("로그인 IP 한도를 넘겨도 회원가입과 로그아웃은 별도로 처리한다", async () => {
+  for (let i = 0; i < 20; i++) {
+    await login({}).expect(400);
+  }
+
+  await login().expect(429);
+
+  await request(app).post("/api/auth/signup").send({}).expect(400);
+
+  await logout().expect(204);
+});
+
+test("인증 Redis 장애 중에도 기존 세션 조회와 로그아웃이 가능하다", async () => {
+  const cookie = cookieOf(await login().expect(200));
+
+  closeAuthRedis();
+
+  try {
+    await login().expect(503);
+
+    await request(app).post("/api/auth/signup").send({}).expect(503);
+
+    await me(cookie).expect(200);
+
+    await logout(cookie).expect(204);
+
+    await me(cookie).expect(401);
+  } finally {
+    await authRedis.connect();
   }
 });

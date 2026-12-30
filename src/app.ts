@@ -14,6 +14,7 @@ app.use(
   cors({
     origin: env.frontendOrigin,
     credentials: true,
+    exposedHeaders: ["Retry-After"],
   }),
 );
 

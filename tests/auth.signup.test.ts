@@ -1,3 +1,6 @@
+import { authKeys } from "./auth-redis.setup.js";
+import { authRedis } from "../src/lib/auth-redis.js";
+
 import { randomUUID } from "node:crypto";
 
 import { afterAll, afterEach, describe, expect, test } from "@jest/globals";
@@ -194,5 +197,45 @@ describe("POST /api/auth/signup", () => {
       .expect(400);
 
     expect(response.body.error.code).toBe("INVALID_JSON");
+  });
+
+  test("회원가입 동시 요청 8개 중 5개만 입력 검증 단계에 도달한다", async () => {
+    const responses = await Promise.all(
+      Array.from({ length: 8 }, () => signup({})),
+    );
+
+    expect(responses.filter((r) => r.status === 400)).toHaveLength(5);
+
+    expect(responses.filter((r) => r.status === 429)).toHaveLength(3);
+  });
+
+  test("제한 중 재시도해도 만료 시간이 늘어나지 않고 만료 후 다시 허용한다", async () => {
+    for (let i = 0; i < 5; i++) {
+      await signup({}).expect(400);
+    }
+
+    const [key] = await authKeys();
+
+    expect(await authRedis.pTTL(key)).toBeGreaterThan(0);
+
+    await authRedis.pExpire(key, 10_000);
+
+    const blocked = await signup(validInput).expect(429);
+
+    expect(blocked.body.error.code).toBe("AUTH_RATE_LIMITED");
+
+    const seconds = Number(blocked.headers["retry-after"]);
+
+    expect(seconds).toBeGreaterThan(0);
+    expect(seconds).toBeLessThanOrEqual(10);
+
+    const ttl = await authRedis.pTTL(key);
+
+    expect(ttl).toBeGreaterThan(0);
+    expect(ttl).toBeLessThanOrEqual(10_000);
+
+    await authRedis.pExpire(key, 0);
+
+    await signup({}).expect(400);
   });
 });

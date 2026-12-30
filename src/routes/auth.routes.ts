@@ -14,6 +14,11 @@ import {
   requireTrustedOrigin,
 } from "../middlewares/auth.middleware.js";
 
+import {
+  limitLogin,
+  limitSignup,
+} from "../middlewares/auth-rate-limit.middleware.ts";
+
 const authRouter = Router();
 
 authRouter.use((_req, res, next) => {
@@ -22,9 +27,15 @@ authRouter.use((_req, res, next) => {
   next();
 });
 
-authRouter.post("/signup", signup);
+authRouter.post("/signup", limitSignup, signup);
 
-authRouter.post("/login", requireTrustedOrigin, sessionMiddleware, login);
+authRouter.post(
+  "/login",
+  requireTrustedOrigin,
+  limitLogin,
+  sessionMiddleware,
+  login,
+);
 
 authRouter.post("/logout", requireTrustedOrigin, sessionMiddleware, logout);
 
