@@ -54,3 +54,10 @@ if (
 ) {
   throw new Error("성능 측정은 로컬 36379 포트의 Redis만 허용합니다.");
 }
+
+if (
+  values.AUTH_REDIS_URL !== "redis://127.0.0.1:36380" ||
+  !values.AUTH_RATE_LIMIT_SECRET
+) {
+  throw new Error("성능 측정용 인증 Redis 환경 변수를 확인해주세요.");
+}

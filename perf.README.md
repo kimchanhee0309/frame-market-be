@@ -72,6 +72,18 @@ npm.cmd run perf:seed
 `perf:seed`는 전용 성능 측정 DB를 초기화하고 샘플 데이터를 생성합니다.
 비교 도중에는 시드를 다시 실행하거나 데이터를 변경하지 않습니다.
 
+인증 기능 추가에 따라 `.env.perf`에 다음 환경 변수도 설정해야 합니다.
+
+- SESSION_SECRET
+- AUTH_REDIS_URL=redis://127.0.0.1:36380
+- AUTH_RATE_LIMIT_SECRET
+
+SESSION_SECRET과 AUTH_RATE_LIMIT_SECRET은 각각 별도로 생성한
+64자리 16진수 문자열을 사용합니다.
+
+기존 상품 캐시 성능 측정은 상품 Redis를 기준으로 수행하며,
+인증 Redis는 별도 인스턴스로 실행됩니다.
+
 ### OFF 측정
 
 `.env.perf`에서 `CACHE_ENABLED=false`로 설정합니다.
