@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 
-import type { Request } from "express";
+import type { Request, Response } from "express";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 
@@ -44,8 +44,17 @@ const store = new PgStore({
   },
 });
 
+const sessionCookieName = "fm.sid";
+
+const sessionCookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax",
+  path: "/api",
+} as const;
+
 export const sessionMiddleware = session({
-  name: "fm.sid",
+  name: sessionCookieName,
 
   secret,
   store,
@@ -55,10 +64,7 @@ export const sessionMiddleware = session({
   rolling: false,
 
   cookie: {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/api",
+    ...sessionCookieOptions,
     maxAge: 8 * 60 * 60 * 1000,
   },
 });
@@ -104,4 +110,24 @@ export async function startUserSession(
 
 export async function closeSessionStore(): Promise<void> {
   return store.close();
+}
+
+export async function endUserSession(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  if (req.session.userId) {
+    await new Promise<void>((resolve, reject) => {
+      req.session.destroy((error) => {
+        if (error) {
+          reject(error);
+          return;
+        }
+
+        resolve();
+      });
+    });
+  }
+
+  res.clearCookie(sessionCookieName, sessionCookieOptions);
 }

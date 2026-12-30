@@ -1,38 +1,20 @@
-import { Router, type ErrorRequestHandler, type RequestHandler } from "express";
+import { Router, type ErrorRequestHandler } from "express";
 
-import { env } from "../config/env.js";
-
-import { getMe, login, signup } from "../controllers/auth.controller.js";
+import {
+  getMe,
+  login,
+  logout,
+  signup,
+} from "../controllers/auth.controller.js";
 
 import { sessionMiddleware } from "../lib/session.js";
 
+import {
+  requireAuth,
+  requireTrustedOrigin,
+} from "../middlewares/auth.middleware.js";
+
 const authRouter = Router();
-
-const requireLoginOrigin: RequestHandler = (req, res, next) => {
-  if (req.get("Origin") !== env.frontendOrigin) {
-    res.status(403).json({
-      error: {
-        code: "INVALID_ORIGIN",
-        message: "허용되지 않은 요청 출처입니다.",
-      },
-    });
-
-    return;
-  }
-
-  if (process.env.NODE_ENV === "production" && !req.secure) {
-    res.status(403).json({
-      error: {
-        code: "HTTPS_REQUIRED",
-        message: "HTTPS 연결이 필요합니다.",
-      },
-    });
-
-    return;
-  }
-
-  next();
-};
 
 authRouter.use((_req, res, next) => {
   res.set("Cache-Control", "no-store");
@@ -41,8 +23,12 @@ authRouter.use((_req, res, next) => {
 });
 
 authRouter.post("/signup", signup);
-authRouter.post("/login", requireLoginOrigin, sessionMiddleware, login);
-authRouter.get("/me", sessionMiddleware, getMe);
+
+authRouter.post("/login", requireTrustedOrigin, sessionMiddleware, login);
+
+authRouter.post("/logout", requireTrustedOrigin, sessionMiddleware, logout);
+
+authRouter.get("/me", ...requireAuth, getMe);
 
 const handleAuthError: ErrorRequestHandler = (
   error: unknown,

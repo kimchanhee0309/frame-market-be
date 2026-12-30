@@ -171,3 +171,150 @@ test("재로그인 시 기존 세션을 폐기하고 새 세션을 발급한다"
 
   await request(app).get("/api/auth/me").set("Cookie", newCookie).expect(200);
 });
+
+function logout(cookie?: string) {
+  const req = request(app)
+    .post("/api/auth/logout")
+    .set("Origin", env.frontendOrigin);
+
+  return cookie ? req.set("Cookie", cookie) : req;
+}
+
+function me(cookie: string) {
+  return request(app).get("/api/auth/me").set("Cookie", cookie);
+}
+
+test("로그아웃 시 DB 세션을 삭제하고 쿠키를 만료시킨다", async () => {
+  const cookie = cookieOf(await login().expect(200));
+
+  const response = await logout(cookie).expect(204);
+
+  const cleared = String(response.headers["set-cookie"] ?? "");
+
+  expect(cleared).toMatch(/^fm\.sid=;/);
+  expect(cleared).toContain("Path=/api");
+
+  const expires = cleared.match(/Expires=([^;]+)/i)?.[1];
+
+  expect(Date.parse(expires ?? "")).toBeLessThan(Date.now());
+
+  const rows = await prisma.$queryRaw`
+    SELECT 1
+    FROM "sessions"
+    WHERE sess->>'userId' = ${userId}
+  `;
+
+  expect(rows).toEqual([]);
+
+  const denied = await me(cookie).expect(401);
+
+  expect(denied.body.error.code).toBe("UNAUTHENTICATED");
+});
+
+test("로그아웃을 반복 요청해도 204를 반환한다", async () => {
+  const cookie = cookieOf(await login().expect(200));
+
+  await logout(cookie).expect(204);
+
+  await logout(cookie).expect(204);
+
+  await logout().expect(204);
+});
+
+test("로그아웃은 현재 접속한 세션만 폐기한다", async () => {
+  const firstCookie = cookieOf(await login().expect(200));
+
+  const secondCookie = cookieOf(await login().expect(200));
+
+  await logout(firstCookie).expect(204);
+
+  await me(firstCookie).expect(401);
+
+  const response = await me(secondCookie).expect(200);
+
+  expect(response.body.user.id).toBe(userId);
+});
+
+test.each([undefined, "https://untrusted.example"])(
+  "Origin이 없거나 허용되지 않으면 로그아웃을 거부한다 - %#",
+  async (origin) => {
+    const cookie = cookieOf(await login().expect(200));
+
+    const req = request(app).post("/api/auth/logout").set("Cookie", cookie);
+
+    if (origin) {
+      req.set("Origin", origin);
+    }
+
+    const response = await req.expect(403);
+
+    expect(response.body.error.code).toBe("INVALID_ORIGIN");
+
+    await me(cookie).expect(200);
+  },
+);
+
+test("만료된 세션으로 내 정보를 조회할 수 없다", async () => {
+  const cookie = cookieOf(await login().expect(200));
+
+  const changed = await prisma.$executeRaw`
+    UPDATE "sessions"
+    SET expire = CURRENT_TIMESTAMP - INTERVAL '1 minute'
+    WHERE sess->>'userId' = ${userId}
+  `;
+
+  expect(changed).toBe(1);
+
+  await me(cookie).expect(401);
+});
+
+test("삭제된 사용자의 기존 세션을 거부하고 정리한다", async () => {
+  const tempEmail = `${randomUUID()}@example.com`;
+
+  const signupResponse = await request(app)
+    .post("/api/auth/signup")
+    .send({
+      email: tempEmail,
+      password,
+      displayName: "탈퇴테스트",
+    })
+    .expect(201);
+
+  const id: string = signupResponse.body.user.id;
+
+  try {
+    const cookie = cookieOf(
+      await login({
+        email: tempEmail,
+        password,
+      }).expect(200),
+    );
+
+    await prisma.user.delete({
+      where: {
+        id,
+      },
+    });
+
+    await me(cookie).expect(401);
+
+    const rows = await prisma.$queryRaw`
+      SELECT 1
+      FROM "sessions"
+      WHERE sess->>'userId' = ${id}
+    `;
+
+    expect(rows).toEqual([]);
+  } finally {
+    await prisma.$executeRaw`
+      DELETE FROM "sessions"
+      WHERE sess->>'userId' = ${id}
+    `;
+
+    await prisma.user.deleteMany({
+      where: {
+        id,
+      },
+    });
+  }
+});

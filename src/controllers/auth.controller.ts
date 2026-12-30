@@ -1,13 +1,11 @@
 import type { Request, Response } from "express";
 
-import { startUserSession } from "../lib/session.js";
+import { endUserSession, startUserSession } from "../lib/session.js";
+
+import type { AuthLocals } from "../middlewares/auth.middleware.js";
 
 import { loginBodySchema, signupBodySchema } from "../schemas/auth.schema.js";
-import {
-  authenticateUser,
-  findAuthUser,
-  signupUser,
-} from "../services/auth.service.js";
+import { authenticateUser, signupUser } from "../services/auth.service.js";
 
 export async function signup(req: Request, res: Response): Promise<void> {
   const parsed = signupBodySchema.safeParse(req.body);
@@ -88,23 +86,14 @@ export async function login(req: Request, res: Response): Promise<void> {
   });
 }
 
-export async function getMe(req: Request, res: Response): Promise<void> {
-  const userId = req.session.userId;
-
-  const user = userId ? await findAuthUser(userId) : null;
-
-  if (!user) {
-    res.status(401).json({
-      error: {
-        code: "UNAUTHENTICATED",
-        message: "로그인이 필요합니다.",
-      },
-    });
-
-    return;
-  }
-
+export function getMe(_req: Request, res: Response<unknown, AuthLocals>): void {
   res.status(200).json({
-    user,
+    user: res.locals.user,
   });
+}
+
+export async function logout(req: Request, res: Response): Promise<void> {
+  await endUserSession(req, res);
+
+  res.status(204).end();
 }
